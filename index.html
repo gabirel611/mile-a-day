@@ -8,6 +8,84 @@
 <style>
 * { box-sizing: border-box; }
 
+#mainContent {
+  display: none;
+}
+
+
+
+#loginScreen {
+  max-width: 500px;
+  margin: 50px auto;
+  padding: 35px 20px;
+  text-align: center;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px #00000012;
+}
+
+#loginScreen h2 {
+  font-size: 26px;
+}
+
+.login-buttons {
+  display: flex;
+  gap: 15px;
+  margin: 30px 0;
+}
+
+.login-choice {
+  flex: 1;
+  padding: 25px 10px;
+  border: none;
+  border-radius: 14px;
+  color: white;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform .2s, filter .2s;
+}
+
+.login-choice:hover {
+  transform: translateY(-4px);
+  filter: brightness(1.1);
+}
+
+.gabriel {
+  background: #6486c0;
+}
+
+.abigail {
+  background: #a47bc4;
+}
+
+#password {
+  width: 100%;
+  padding: 13px;
+  margin: 10px 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.submit-login {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #4c9b78;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#loginError {
+  color: #c0392b;
+  font-size: 14px;
+}
+
+
 body {
   margin: 0;
   font-family: Arial, sans-serif;
@@ -86,8 +164,10 @@ select {
 
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(7, minmax(0,1fr));
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .weekday {
@@ -104,6 +184,8 @@ select {
   border-radius: 8px;
   padding: 7px;
   background: #fff;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .day-number {
@@ -135,7 +217,7 @@ select {
   color: white; 
 }
 
-.day.button.done.both{
+.day button.done.both{
     background: #4c9b78;
     color: white;
 }
@@ -173,8 +255,41 @@ footer {
   <p> Time to get running!</p>
 </header>
 
-<main>
+<div id="loginScreen">
+  <h2>🏃 Welcome, Runners!</h2>
+  <p>Who's ready to get their mile in?</p>
 
+  <div class="login-buttons">
+    <button class="login-choice gabriel"
+      onclick="selectUser('Gabriel')">
+      🏃 Gabriel
+    </button>
+
+    <button class="login-choice abigail"
+      onclick="selectUser('Abigail')">
+      🏃 Abigail
+    </button>
+  </div>
+
+  <div id="passwordArea" style="display:none;">
+    <h3 id="loginMessage"></h3>
+
+    <input
+      type="password"
+      id="password"
+      placeholder="Enter your password"
+    >
+
+    <button class="submit-login" onclick="login()">
+      Let's Go! →
+    </button>
+  </div>
+
+  <p id="loginError"></p>
+</div>
+
+
+<main id="mainContent">
   <div class="stats">
     <div class="person">
       <h2 id="nameA">Gabriel
@@ -215,17 +330,29 @@ footer {
   <br>Progress saves automatically on this device.
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const YEAR = 2027;
+
+
+const SUPABASE_URL = "https://pahlcwkdmqvtxakfkeah.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ODflqJcJRVK894L-iC81_A_RuuKmfBf";
+
+console.log("Supabase library:", window.supabase);
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+console.log("Supabase connected:", !!supabaseClient);
 
 const people = [
   { id: "a", name: "Gabriel" },
   { id: "b", name: "Abigail" }
 ];
 
-let data = JSON.parse(
-  localStorage.getItem("mileChallenge2027") || "{}"
-);
+let data = {};
 
 const monthSelect = document.getElementById("month");
 
@@ -251,19 +378,158 @@ function dateKey(month, day) {
     String(day).padStart(2, "0");
 }
 
-function save() {
+
+async function load() {
+  const { data: rows, error } = await supabaseClient
+    .from("completions")
+    .select("*");
+
+  if (error) {
+    console.error("Supabase load failed:", error);
+    return;
+  }
+
+  data = {};
+
+  rows.forEach(row => {
+    if (!data[row.date]) {
+      data[row.date] = {};
+    }
+
+    data[row.date][row.person === "Gabriel" ? "a" : "b"] = true;
+  });
+
+  console.log("Successfully loaded from Supabase!", data);
+
+  render();
+}
+
+
+
+
+async function save() {
+  // Keep a local backup
   localStorage.setItem(
     "mileChallenge2027",
     JSON.stringify(data)
   );
+
+  // Convert calendar data into database rows
+  const rows = [];
+
+  for (const date in data) {
+    for (const person in data[date]) {
+      if (data[date][person]) {
+        rows.push({
+          date: date,
+          person: person === "a" ? "Gabriel" : "Abigail",
+          completed: true
+        });
+      }
+    }
+  }
+
+  // Get all existing database entries
+  const { data: existingRows, error: fetchError } = await supabaseClient
+    .from("completions")
+    .select("*");
+
+  if (fetchError) {
+    console.error("Could not retrieve existing completions:", fetchError);
+    return;
+  }
+
+  // Find entries that are no longer completed
+  const toDelete = existingRows.filter(existing => {
+    return !rows.some(row =>
+      row.date === existing.date &&
+      row.person === existing.person
+    );
+  });
+
+  // Delete unchecked entries
+  for (const entry of toDelete) {
+    const { error } = await supabaseClient
+      .from("completions")
+      .delete()
+      .eq("date", entry.date)
+      .eq("person", entry.person);
+
+    if (error) {
+      console.error("Delete failed:", error);
+      return;
+    }
+  }
+
+  // Insert or update completed entries
+  if (rows.length > 0) {
+    const { error } = await supabaseClient
+      .from("completions")
+      .upsert(rows, {
+        onConflict: "date,person"
+      });
+
+    if (error) {
+      console.error("Supabase save failed:", error);
+      return;
+    }
+  }
+
+  console.log("Successfully synchronized with Supabase!");
 }
 
-function toggle(person, key) {
+async function toggle(person, key) {
   if (!data[key]) data[key] = {};
 
+  // Toggle the completion status
   data[key][person] = !data[key][person];
 
-  save();
+  // Convert the calendar ID to the database name
+  const personName = person === "a" ? "Gabriel" : "Abigail";
+
+  if (data[key][person]) {
+
+    // Mark the day complete in Supabase
+    const { error } = await supabaseClient
+      .from("completions")
+      .upsert({
+        date: key,
+        person: personName,
+        completed: true
+      }, {
+        onConflict: "date,person"
+      });
+
+    if (error) {
+      console.error("Save failed:", error);
+      data[key][person] = false;
+      render();
+      return;
+    }
+
+  } else {
+
+    // Remove the completion from Supabase
+    const { error } = await supabaseClient
+      .from("completions")
+      .delete()
+      .eq("date", key)
+      .eq("person", personName);
+
+    if (error) {
+      console.error("Delete failed:", error);
+      data[key][person] = true;
+      render();
+      return;
+    }
+  }
+
+  // Update local backup
+  localStorage.setItem(
+    "mileChallenge2027",
+    JSON.stringify(data)
+  );
+
   render();
 }
 
@@ -321,6 +587,72 @@ function updateStats() {
         streak(person.id) + " days";
   });
 }
+
+let selectedUser = null;
+
+function selectUser(name) {
+  selectedUser = name;
+
+  document.getElementById("passwordArea").style.display = "block";
+
+  document.getElementById("loginMessage").textContent =
+    "Logging in as " + name;
+
+  document.getElementById("password").value = "";
+  document.getElementById("loginError").textContent = "";
+
+  document.getElementById("password").focus();
+}
+
+async function login() {
+  const password = document.getElementById("password").value;
+
+  if (!selectedUser) {
+    document.getElementById("loginError").textContent =
+      "Please select a user first.";
+    return;
+  }
+
+  if (!password) {
+    document.getElementById("loginError").textContent =
+      "Please enter your password.";
+    return;
+  }
+
+  const email = selectedUser === "Gabriel"
+    ? "gabrielfletcher22@gmail.com"
+    : "gershmanaa@gmail.com";
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email: email,
+    password: password
+  });
+
+  if (error) {
+    console.error("Supabase login error:", error);
+
+    document.getElementById("loginError").textContent =
+      error.message;
+
+    return;
+  }
+
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("mainContent").style.display = "block";
+
+  await load();
+}
+
+// Allow Enter to submit the login form.
+document.getElementById("password").addEventListener(
+  "keydown",
+  function(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      login();
+    }
+  }
+);
 
 function render() {
   let month = Number(monthSelect.value);
