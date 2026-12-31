@@ -390,39 +390,6 @@ async function load() {
   }
 
 
-  function startRealtime() {
-  supabaseClient
-    .channel("completions-changes")
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "completions"
-      },
-      (payload) => {
-        console.log("Database change received:", payload);
-
-        const row = payload.new || payload.old;
-
-        if (!row || !row.date || !row.person) return;
-
-        const person = row.person === "Gabriel" ? "a" : "b";
-
-        if (payload.eventType === "DELETE") {
-          if (data[row.date]) {
-            delete data[row.date][person];
-          }
-        } else {
-          if (!data[row.date]) data[row.date] = {};
-          data[row.date][person] = true;
-        }
-
-        render();
-      }
-    )
-    .subscribe();
-}
   data = {};
 
   rows.forEach(row => {
@@ -454,6 +421,7 @@ async function checkLogin() {
     document.getElementById("mainContent").style.display = "block";
 
     await load();
+    startRealtime();
   } else {
     console.log("No existing session found.");
 
@@ -700,6 +668,43 @@ async function login() {
   startRealtime();
 }
 
+function startRealtime() {
+  console.log("Starting Realtime connection...");
+
+  supabaseClient
+    .channel("completions-changes")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "completions"
+      },
+      (payload) => {
+        console.log("Database change received:", payload);
+
+        const row = payload.new || payload.old;
+
+        if (!row || !row.date || !row.person) return;
+
+        const person = row.person === "Gabriel" ? "a" : "b";
+
+        if (payload.eventType === "DELETE") {
+          if (data[row.date]) {
+            delete data[row.date][person];
+          }
+        } else {
+          if (!data[row.date]) data[row.date] = {};
+          data[row.date][person] = true;
+        }
+
+        render();
+      }
+    )
+    .subscribe((status) => {
+      console.log("Realtime status:", status);
+    });
+}
 // Allow Enter to submit the login form.
 document.getElementById("password").addEventListener(
   "keydown",
