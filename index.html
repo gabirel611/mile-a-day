@@ -389,6 +389,40 @@ async function load() {
     return;
   }
 
+
+  function startRealtime() {
+  supabaseClient
+    .channel("completions-changes")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "completions"
+      },
+      (payload) => {
+        console.log("Database change received:", payload);
+
+        const row = payload.new || payload.old;
+
+        if (!row || !row.date || !row.person) return;
+
+        const person = row.person === "Gabriel" ? "a" : "b";
+
+        if (payload.eventType === "DELETE") {
+          if (data[row.date]) {
+            delete data[row.date][person];
+          }
+        } else {
+          if (!data[row.date]) data[row.date] = {};
+          data[row.date][person] = true;
+        }
+
+        render();
+      }
+    )
+    .subscribe();
+}
   data = {};
 
   rows.forEach(row => {
@@ -663,6 +697,7 @@ async function login() {
   document.getElementById("mainContent").style.display = "block";
 
   await load();
+  startRealtime();
 }
 
 // Allow Enter to submit the login form.
