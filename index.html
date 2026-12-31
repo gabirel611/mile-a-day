@@ -683,16 +683,21 @@ function startRealtime() {
       (payload) => {
         console.log("Database change received:", payload);
 
-        const row = payload.new || payload.old;
-
+        const row = payload.eventType === "DELETE"
+          ? payload.old
+          : payload.new;
         if (!row || !row.date || !row.person) return;
 
         const person = row.person === "Gabriel" ? "a" : "b";
 
         if (payload.eventType === "DELETE") {
+
           if (data[row.date]) {
             delete data[row.date][person];
           }
+        
+          console.log("After delete:", data[row.date]);
+        
         } else {
           if (!data[row.date]) data[row.date] = {};
           data[row.date][person] = true;
