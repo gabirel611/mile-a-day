@@ -404,7 +404,29 @@ async function load() {
   render();
 }
 
+async function checkLogin() {
+  const { data: { session }, error } =
+    await supabaseClient.auth.getSession();
 
+  if (error) {
+    console.error("Session check failed:", error);
+    return;
+  }
+
+  if (session) {
+    console.log("Existing session found!");
+
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("mainContent").style.display = "block";
+
+    await load();
+  } else {
+    console.log("No existing session found.");
+
+    document.getElementById("loginScreen").style.display = "block";
+    document.getElementById("mainContent").style.display = "none";
+  }
+}
 
 
 async function save() {
