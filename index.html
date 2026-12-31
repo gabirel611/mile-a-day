@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mile a Day Challenge 2027</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f5f7;
+  color: #252a34;
+}
+
+header {
+  background: #253b50;
+  color: white;
+  text-align: center;
+  padding: 35px 15px;
+}
+
+header h1 { margin: 0 0 8px; font-size: 30px; }
+header p { margin: 0; color: #d5e0e9; }
+
+main {
+  max-width: 950px;
+  margin: 25px auto;
+  padding: 0 15px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.person, .calendar-box {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px #0000000d;
+}
+
+.person h2 { margin-top: 0; }
+
+.big {
+  font-size: 30px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+
+.progress {
+  height: 12px;
+  background: #e6e9ed;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: #4c9b78;
+  width: 0%;
+  transition: width .2s;
+}
+
+.small { color: #737b85; font-size: 13px; }
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+select {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+}
+
+.weekday {
+  text-align: center;
+  font-weight: bold;
+  font-size: 12px;
+  padding: 8px 0;
+  color: #737b85;
+}
+
+.day {
+  min-height: 95px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 7px;
+  background: #fff;
+}
+
+.day-number {
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.day button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  padding: 5px 2px;
+  margin-top: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  background: #edf0f3;
+  color: #555;
+}
+
+.day button.done.a {
+  background: #6486c0;
+  color: white;
+}
+
+.day button.done.b {
+  background: #a47bc4;
+  color: white; 
+}
+
+.day.button.done.both{
+    background: #4c9b78;
+    color: white;
+}
+
+.day.both {
+  background: #4c9b78;
+  border-color: #4c9b78;
+}
+
+
+.empty { background: transparent; border: none; }
+
+footer {
+  text-align: center;
+  color: #888;
+  font-size: 12px;
+  padding: 30px;
+}
+
+@media(max-width: 600px) {
+  .stats { grid-template-columns: 1fr; }
+  .day { min-height: 85px; padding: 4px; }
+  .day button { font-size: 10px; }
+  .calendar { gap: 3px; }
+  .big { font-size: 25px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🏃 Mile a Day Challenge</h1>
+  <p>365 days. One mile at a time. 2027.</p>
+  <p> Time to get running!</p>
+</header>
+
+<main>
+
+  <div class="stats">
+    <div class="person">
+      <h2 id="nameA">Gabriel
+      </h2>
+      <div class="big" id="countA">0 / 365</div>
+      <div class="progress">
+        <div class="fill" id="barA"></div>
+      </div>
+      <p class="small" id="percentA">0% complete</p>
+      <p class="small" id="streakA">Current streak: 0 days</p>
+    </div>
+
+    <div class="person">
+      <h2 id="nameB">Abigail</h2>
+      <div class="big" id="countB">0 / 365</div>
+      <div class="progress">
+        <div class="fill" id="barB"></div>
+      </div>
+      <p class="small" id="percentB">0% complete</p>
+      <p class="small" id="streakB">Current streak: 0 days</p>
+    </div>
+  </div>
+
+  <div class="calendar-box">
+    <div class="controls">
+      <h2>Challenge Calendar</h2>
+      <select id="month" onchange="render()"></select>
+    </div>
+
+    <div class="calendar" id="calendar"></div>
+    <p class="small">Tap your name on a day to mark that day's mile complete. Tap again to undo.</p>
+  </div>
+
+</main>
+
+<footer>
+  Mile a Day Challenge · 2027
+  <br>Progress saves automatically on this device.
+</footer>
+
+<script>
+const YEAR = 2027;
+
+const people = [
+  { id: "a", name: "Gabriel" },
+  { id: "b", name: "Abigail" }
+];
+
+let data = JSON.parse(
+  localStorage.getItem("mileChallenge2027") || "{}"
+);
+
+const monthSelect = document.getElementById("month");
+
+const months = [
+  "January", "February", "March", "April",
+  "May", "June", "July", "August",
+  "September", "October", "November", "December"
+];
+
+months.forEach((month, i) => {
+  let option = document.createElement("option");
+  option.value = i;
+  option.textContent = month;
+  monthSelect.appendChild(option);
+});
+
+monthSelect.value = new Date().getFullYear() === YEAR
+  ? new Date().getMonth() : 0;
+
+function dateKey(month, day) {
+  return YEAR + "-" +
+    String(month + 1).padStart(2, "0") + "-" +
+    String(day).padStart(2, "0");
+}
+
+function save() {
+  localStorage.setItem(
+    "mileChallenge2027",
+    JSON.stringify(data)
+  );
+}
+
+function toggle(person, key) {
+  if (!data[key]) data[key] = {};
+
+  data[key][person] = !data[key][person];
+
+  save();
+  render();
+}
+
+function completed(person) {
+  return Object.values(data).filter(
+    day => day && day[person]
+  ).length;
+}
+
+function streak(person) {
+  let current = new Date();
+  current.setHours(0, 0, 0, 0);
+
+  // If today isn't complete, start checking yesterday.
+  let todayKey = current.getFullYear() + "-" +
+    String(current.getMonth() + 1).padStart(2, "0") +
+    "-" + String(current.getDate()).padStart(2, "0");
+
+  if (!data[todayKey] || !data[todayKey][person]) {
+    current.setDate(current.getDate() - 1);
+  }
+
+  let count = 0;
+
+  while (current.getFullYear() === YEAR) {
+    let key = current.getFullYear() + "-" +
+      String(current.getMonth() + 1).padStart(2, "0") +
+      "-" + String(current.getDate()).padStart(2, "0");
+
+    if (!data[key] || !data[key][person]) break;
+
+    count++;
+    current.setDate(current.getDate() - 1);
+  }
+
+  return count;
+}
+
+function updateStats() {
+  people.forEach(person => {
+    let count = completed(person.id);
+    let percent = Math.round(count / 365 * 100);
+
+    document.getElementById("count" + person.id.toUpperCase())
+      .textContent = count + " / 365";
+
+    document.getElementById("bar" + person.id.toUpperCase())
+      .style.width = percent + "%";
+
+    document.getElementById("percent" + person.id.toUpperCase())
+      .textContent = percent + "% complete";
+
+    document.getElementById("streak" + person.id.toUpperCase())
+      .textContent = "Current streak: " +
+        streak(person.id) + " days";
+  });
+}
+
+function render() {
+  let month = Number(monthSelect.value);
+  let calendar = document.getElementById("calendar");
+
+  calendar.innerHTML = "";
+
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    .forEach(day => {
+      let el = document.createElement("div");
+      el.className = "weekday";
+      el.textContent = day;
+      calendar.appendChild(el);
+    });
+
+  let firstDay = new Date(YEAR, month, 1).getDay();
+  let daysInMonth = new Date(YEAR, month + 1, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    let empty = document.createElement("div");
+    empty.className = "day empty";
+    calendar.appendChild(empty);
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    let key = dateKey(month, day);
+    let status = data[key] || {};
+
+    let cell = document.createElement("div");
+    cell.className = "day";
+    if (status.a && status.b) {
+      cell.classList.add("both");
+    }  
+    let number = document.createElement("div");
+    number.className = "day-number";
+    number.textContent = day;
+    cell.appendChild(number);
+
+    people.forEach(person => {
+      let button = document.createElement("button");
+
+      button.textContent =
+        (status[person.id] ? "✓ " : "") +
+        person.name;
+
+      if (status[person.id]) {
+        button.classList.add("done");
+        button.classList.add(person.id);
+
+
+        if (status.a && status.b) {
+          button.classList.add("both");
+        }
+      }
+
+      button.onclick = () => toggle(person.id, key);
+
+      cell.appendChild(button);
+
+
+    });
+
+    calendar.appendChild(cell);
+  }
+
+  updateStats();
+}
+
+render();
+</script>
+
+</body>
+</html>
